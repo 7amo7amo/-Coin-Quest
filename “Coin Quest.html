@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coin Quest: مغامرة الذهب</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1a1a;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- تنسيق مساحات الإعلانات --- */
+        .ad-slot {
+            background-color: #333;
+            color: #888;
+            border: 2px dashed #555;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            margin: 10px 0;
+        }
+        .top-ad { width: 728px; height: 90px; }
+        .bottom-ad { width: 320px; height: 50px; }
+        
+        #interstitial-ad {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 1000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .ad-content {
+            width: 300px; height: 250px;
+            background: #444;
+            border: 2px solid white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        /* --------------------------- */
+
+        canvas {
+            background: linear-gradient(to bottom, #1e3c72, #2a5298);
+            border: 5px solid #fff;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.7);
+        }
+        .ui-container {
+            position: absolute;
+            top: 110px; 
+            display: flex;
+            gap: 40px;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+        .instructions {
+            margin-top: 10px;
+            color: #aaa;
+            font-size: 16px;
+        }
+        .close-ad-btn {
+            padding: 10px 20px;
+            background: #ff4757;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. مساحة إعلان علوي -->
+    <div class="ad-slot top-ad">
+        <!-- ⚠️ ضع كود Google AdSense للبانر العلوي هنا ⚠️ -->
+        مساحة إعلانية علوية (728x90)
+    </div>
+
+    <div class="ui-container">
+        <div>النقاط: <span id="score">0</span></div>
+        <div>الوقت: <span id="timer">05:00</span></div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+    
+    <div class="instructions">التحكم: الأسهم للحركة | السهم الأعلى للقفز</div>
+
+    <!-- 2. مساحة إعلان سفلي -->
+    <div class="ad-slot bottom-ad">
+        <!-- ⚠️ ضع كود Google AdSense للبانر السفلي هنا ⚠️ -->
+        مساحة إعلانية سفلية (320x50)
+    </div>
+
+    <!-- 3. إعلان منبثق يظهر عند الفوز أو انتهاء الوقت -->
+    <div id="interstitial-ad">
+        <div class="ad-content">
+            <!-- ⚠️ ضع كود الإعلان المنبثق هنا ⚠️ -->
+            إعلان ملء الشاشة (300x250)
+        </div>
+        <button class="close-ad-btn" onclick="closeAd()">إغلاق الإعلان والعودة للعب</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const timerElement = document.getElementById('timer');
+        const interstitialAd = document.getElementById('interstitial-ad');
+
+        canvas.width = 800;
+        canvas.height = 400;
+
+        let score = 0;
+        let gameActive = true;
+        
+        // --- إعدادات المؤقت (5 دقائق) ---
+        let timeRemaining = 5 * 60; // 300 ثانية
+        const timerInterval = setInterval(() => {
+            if (!gameActive) return;
+            
+            timeRemaining--;
+            
+            // تحويل الثواني إلى تنسيق دقيقة:ثانية (00:00)
+            let minutes = Math.floor(timeRemaining / 60);
+            let seconds = timeRemaining % 60;
+            timerElement.innerText = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            // إذا انتهى الوقت
+            if (timeRemaining <= 0) {
+                gameActive = false;
+                showAd("انتهى الوقت! حاول مرة أخرى");
+            }
+        }, 1000);
+
+        const gravity = 0.8;
+        const friction = 0.8;
+
+        const player = {
+            x: 50, y: 300, width: 30, height: 30,
+            speed: 5, velX: 0, velY: 0, jumping: false, color: '#ff4757'
+        };
+
+        const platforms = [
+            { x: 0, y: 370, width: 800, height: 30 }, 
+            { x: 200, y: 280, width: 100, height: 20 },
+            { x: 400, y: 200, width: 150, height: 20 },
+            { x: 100, y: 150, width: 100, height: 20 },
+            { x: 600, y: 300, width: 100, height: 20 },
+        ];
+
+        let coins = [
+            { x: 230, y: 250, width: 15, height: 15, collected: false },
+            { x: 450, y: 170, width: 15, height: 15, collected: false },
+            { x: 130, y: 120, width: 15, height: 15, collected: false },
+            { x: 630, y: 270, width: 15, height: 15, collected: false },
+        ];
+
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        function update() {
+            if (!gameActive) return;
+
+            if (keys['ArrowRight']) { if (player.velX < player.speed) player.velX++; }
+            if (keys['ArrowLeft']) { if (player.velX > -player.speed) player.velX--; }
+            if (keys['ArrowUp'] && !player.jumping) {
+                player.jumping = true;
+                player.velY = -15;
+            }
+
+            player.velX *= friction;
+            player.velY += gravity;
+            player.x += player.velX;
+            player.y += player.velY;
+
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            player.jumping = true;
+            for (let plat of platforms) {
+                if (player.x < plat.x + plat.width && player.x + player.width > plat.x &&
+                    player.y < plat.y + plat.height && player.y + player.height > plat.y) {
+                    if (player.velY > 0) {
+                        player.jumping = false;
+                        player.velY = 0;
+                        player.y = plat.y - player.height;
+                    }
+                }
+            }
+
+            coins.forEach(coin => {
+                if (!coin.collected && player.x < coin.x + coin.width && player.x + player.width > coin.x &&
+                    player.y < coin.y + coin.height && player.y + player.height > coin.y) {
+                    coin.collected = true;
+                    score += 10;
+                    scoreElement.innerText = score;
+                }
+            });
+
+            if (coins.every(c => c.collected)) {
+                gameActive = false;
+                showAd("مبروك! جمعت كل العملات قبل انتهاء الوقت!");
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#2ed573';
+            platforms.forEach(plat => ctx.fillRect(plat.x, plat.y, plat.width, plat.height));
+            ctx.fillStyle = '#ffa502';
+            coins.forEach(coin => { if (!coin.collected) {
+                ctx.beginPath(); ctx.arc(coin.x + 7, coin.y + 7, 7, 0, Math.PI * 2); ctx.fill();
+            }});
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            requestAnimationFrame(() => { update(); draw(); });
+        }
+
+        function showAd(message) {
+            alert(message); // تنبيه بسيط لإعلام اللاعب بالنتيجة
+            interstitialAd.style.display = 'flex';
+        }
+
+        function closeAd() {
+            interstitialAd.style.display = 'none';
+            location.reload(); 
+        }
+
+        draw();
+    </script>
+</body>
+</html>
