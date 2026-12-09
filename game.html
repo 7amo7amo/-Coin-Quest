@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Coin Quest: مغامرة الذهب</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 10px;
+            background-color: #1a1a1a;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        /* --- تنسيق مساحات الإعلانات المتجاوبة --- */
+        .ad-slot {
+            background-color: #333;
+            color: #888;
+            border: 2px dashed #555;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            margin: 8px 0;
+            max-width: 100%;
+        }
+        .top-ad { width: 728px; height: 90px; }
+        .bottom-ad { width: 320px; height: 50px; }
+        
+        #interstitial-ad {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.94);
+            z-index: 1000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+        }
+        #ad-message {
+            font-size: 24px;
+            font-weight: bold;
+            color: #ffa502;
+            margin-bottom: 10px;
+        }
+        #reward-box {
+            display: none;
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+            color: #1a1a1a;
+            padding: 15px 25px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border: 3px solid #fff;
+            box-shadow: 0 0 25px rgba(255, 215, 0, 0.8);
+            animation: pulse 1.2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+            100% { transform: scale(1); }
+        }
+        .ad-content {
+            width: 300px; height: 250px;
+            background: #444;
+            border: 2px solid white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+        /* --------------------------- */
+
+        .game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .ui-container {
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px;
+            border-radius: 10px 10px 0 0;
+            border: 3px solid #fff;
+            border-bottom: none;
+            font-size: 19px;
+            font-weight: bold;
+        }
+
+        canvas {
+            width: 100%;
+            height: auto;
+            aspect-ratio: 2 / 1;
+            background: linear-gradient(to bottom, #1e3c72, #2a5298);
+            border: 3px solid #fff;
+            border-radius: 0 0 15px 15px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.7);
+            display: block;
+            transition: background 0.5s;
+        }
+
+        .instructions {
+            margin-top: 8px;
+            color: #aaa;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        /* --- أزرار التحكم للموبايل والتاتش --- */
+        .mobile-controls {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 800px;
+            margin-top: 15px;
+            padding: 0 10px;
+            gap: 20px;
+        }
+        .d-pad {
+            display: flex;
+            gap: 15px;
+        }
+        .control-btn {
+            width: 70px;
+            height: 70px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: none;
+            transition: background 0.1s, transform 0.1s;
+        }
+        .control-btn:active, .control-btn.active {
+            background: rgba(255, 165, 2, 0.7);
+            transform: scale(0.95);
+        }
+        .jump-btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(46, 213, 115, 0.25);
+            border-color: #2ed573;
+            font-size: 20px;
+        }
+
+        .close-ad-btn {
+            padding: 12px 24px;
+            background: #2ed573;
+            color: #1a1a1a;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 18px;
+        }
+
+        @media (max-width: 600px) {
+            .top-ad { height: 60px; }
+            .ui-container { font-size: 15px; }
+            .control-btn { width: 65px; height: 65px; }
+            .jump-btn { width: 75px; height: 75px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. مساحة إعلان علوي -->
+    <div class="ad-slot top-ad">
+        مساحة إعلانية علوية (728x90)
+    </div>
+
+    <div class="game-wrapper">
+        <div class="ui-container">
+            <div>المستوى: <span id="level">1</span> / 5</div>
+            <div>النقاط: <span id="score">0</span></div>
+            <div>الوقت: <span id="timer">02:00</span></div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+    </div>
+    
+    <!-- أزرار التاتش للموبايل -->
+    <div class="mobile-controls">
+        <div class="d-pad">
+            <button class="control-btn" id="btnRight">➡️</button>
+            <button class="control-btn" id="btnLeft">⬅️</button>
+        </div>
+        <button class="control-btn jump-btn" id="btnJump">قفز ⬆️</button>
+    </div>
+
+    <div class="instructions">التحكم: الأسهم أو الأزرار بالأسفل للحركة والقفز</div>
+
+    <!-- 2. مساحة إعلان سفلي -->
+    <div class="ad-slot bottom-ad">
+        مساحة إعلانية سفلية (320x50)
+    </div>
+
+    <!-- 3. إعلان منبثق + صندوق المكافآت النهائي -->
+    <div id="interstitial-ad">
+        <div id="ad-message">رائع!</div>
+        <div id="reward-box">
+            <div style="font-size: 22px; font-weight: 900;">👑 مكافأة الأبطال الخارقين 👑</div>
+            <div style="font-size: 16px; margin-top: 5px;">+5000 نقطة إضافية + لقب: <b>أسطورة Coin Quest</b></div>
+            <div style="font-size: 14px; margin-top: 4px; color: #b33939;">تم تفعيل المظهر الذهبي للاعب! ✨</div>
+        </div>
+        <div class="ad-content">
+            إعلان ملء الشاشة (300x250)
+        </div>
+        <button class="close-ad-btn" id="next-action-btn" onclick="closeAd()">المستوى التالي</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const timerElement = document.getElementById('timer');
+        const levelElement = document.getElementById('level');
+        const interstitialAd = document.getElementById('interstitial-ad');
+        const adMessage = document.getElementById('ad-message');
+        const rewardBox = document.getElementById('reward-box');
+        const nextActionBtn = document.getElementById('next-action-btn');
+
+        canvas.width = 800;
+        canvas.height = 400;
+
+        let score = 0;
+        let currentLevel = 1;
+        let gameActive = true;
+        let isGameOver = false;
+        let isGameFinished = false;
+        let hasGoldenSkin = false;
+        let timeRemaining = 120;
+        let frameCount = 0;
+
+        const gravity = 0.8;
+        const friction = 0.82;
+
+        const player = {
+            x: 50, y: 300, width: 30, height: 30,
+            speed: 5.5, velX: 0, velY: 0, jumping: false, color: '#ff4757'
+        };
+
+        // --- تصميم الـ 5 مستويات (الخامس جحيمي وفيه مفاجأة) ---
+        const levels = [
+            { // المستوى 1: سهل
+                time: 120,
+                bg: 'linear-gradient(to bottom, #1e3c72, #2a5298)',
+                platforms: [
+                    { x: 0, y: 370, width: 800, height: 30 },
+                    { x: 200, y: 280, width: 120, height: 20 },
+                    { x: 400, y: 210, width: 140, height: 20 },
+                    { x: 120, y: 150, width: 120, height: 20 },
+                    { x: 600, y: 290, width: 120, height: 20 }
+                ],
+                coins: [
+                    { x: 250, y: 250 }, { x: 460, y: 180 },
+                    { x: 170, y: 120 }, { x: 650, y: 260 }
+                ],
+                spikes: [],
+                fallingHazards: false,
+                chest: null
+            },
+            { // المستوى 2: أشواك
+                time: 100,
+                bg: 'linear-gradient(to bottom, #1e3c72, #2a5298)',
+                platforms: [
+                    { x: 0, y: 370, width: 800, height: 30 },
+                    { x: 150, y: 290, width: 100, height: 20 },
+                    { x: 330, y: 220, width: 100, height: 20 },
+                    { x: 510, y: 150, width: 100, height: 20 },
+                    { x: 670, y: 240, width: 90, height: 20 },
+                    { x: 80, y: 140, width: 100, height: 20 }
+                ],
+                coins: [
+                    { x: 190, y: 260 }, { x: 370, y: 190 },
+                    { x: 550, y: 120 }, { x: 705, y: 210 }, { x: 120, y: 110 }
+                ],
+                spikes: [
+                    { x: 260, y: 350, width: 40, height: 20 },
+                    { x: 480, y: 350, width: 40, height: 20 }
+                ],
+                fallingHazards: false,
+                chest: null
+            },
+            { // المستوى 3: حفرة ومنصة متحركة
+                time: 90,
+                bg: 'linear-gradient(to bottom, #16222A, #3A6073)',
+                platforms: [
+                    { x: 0, y: 370, width: 250, height: 30 },
+                    { x: 550, y: 370, width: 250, height: 30 },
+                    { x: 280, y: 300, width: 90, height: 18, moveX: 2.2, minX: 260, maxX: 460 },
+                    { x: 140, y: 210, width: 85, height: 18 },
+                    { x: 450, y: 190, width: 85, height: 18 },
+                    { x: 650, y: 130, width: 85, height: 18 },
+                    { x: 50, y: 110, width: 85, height: 18 }
+                ],
+                coins: [
+                    { x: 175, y: 180 }, { x: 485, y: 160 },
+                    { x: 685, y: 100 }, { x: 85, y: 80 }, { x: 700, y: 340 }
+                ],
+                spikes: [
+                    { x: 180, y: 350, width: 35, height: 20 },
+                    { x: 580, y: 350, width: 35, height: 20 }
+                ],
+                fallingHazards: false,
+                chest: null
+            },
+            { // المستوى 4: قفزات عالية ومنصات ضيقة
+                time: 80,
+                bg: 'linear-gradient(to bottom, #232526, #414345)',
+                platforms: [
+                    { x: 0, y: 370, width: 170, height: 30 },
+                    { x: 630, y: 370, width: 170, height: 30 },
+                    { x: 220, y: 310, width: 70, height: 18 },
+                    { x: 380, y: 250, width: 75, height: 18, moveX: 2.8, minX: 300, maxX: 530 },
+                    { x: 540, y: 180, width: 70, height: 18 },
+                    { x: 330, y: 120, width: 75, height: 18 },
+                    { x: 110, y: 150, width: 75, height: 18 }
+                ],
+                coins: [
+                    { x: 245, y: 280 }, { x: 565, y: 150 },
+                    { x: 355, y: 90 }, { x: 135, y: 120 },
+                    { x: 710, y: 340 }, { x: 745, y: 340 }
+                ],
+                spikes: [
+                    { x: 125, y: 350, width: 30, height: 20 },
+                    { x: 640, y: 350, width: 30, height: 20 },
+                    { x: 355, y: 100, width: 25, height: 20 }
+                ],
+                fallingHazards: false,
+                chest: null
+            },
+            { // المستوى 5: مستوى الجحيم المستحيل + مفاجأة صندوق الكنز الأسطوري!
+                time: 65,
+                bg: 'linear-gradient(to bottom, #4b0000, #1a0000)', // خلفية بركانية حمراء مرعبة
+                platforms: [
+                    { x: 0, y: 370, width: 100, height: 30 }, // بداية ضيقة جداً
+                    { x: 140, y: 315, width: 55, height: 15, moveX: 3.5, minX: 120, maxX: 280 }, // منصة سريعة
+                    { x: 340, y: 265, width: 50, height: 15, blinking: true }, // منصة بتختفي وتظهر!
+                    { x: 470, y: 215, width: 55, height: 15, moveY: 2.5, minY: 160, maxY: 290 }, // منصة بتطلع وتنزل!
+                    { x: 310, y: 145, width: 55, height: 15, moveX: -3.2, minX: 220, maxX: 420 }, // منصة علوية سريعة
+                    { x: 520, y: 120, width: 50, height: 15, blinking: true }, // منصة بتختفي!
+                    { x: 650, y: 100, width: 140, height: 20 } // منصة الكنز النهائية في الأعلى
+                ],
+                coins: [
+                    { x: 160, y: 285 }, { x: 358, y: 235 },
+                    { x: 490, y: 185 }, { x: 330, y: 115 },
+                    { x: 538, y: 90 }
+                ],
+                spikes: [
+                    { x: 70, y: 350, width: 25, height: 20 },
+                    { x: 650, y: 80, width: 22, height: 20 } // شوكة بتحرس مدخل الكنز!
+                ],
+                fallingHazards: true, // نيزك/شوكة بتقع من السماء!
+                chest: { x: 725, y: 60, width: 45, height: 40, unlocked: false } // مفاجأة صندوق المكافآت
+            }
+        ];
+
+        let platforms = [];
+        let coins = [];
+        let spikes = [];
+        let meteors = [];
+        let particles = [];
+        let chest = null;
+        let hasFallingHazards = false;
+
+        function loadLevel(lvlIndex) {
+            const template = levels[lvlIndex - 1];
+            timeRemaining = template.time;
+            canvas.style.background = template.bg;
+            
+            platforms = JSON.parse(JSON.stringify(template.platforms));
+            spikes = JSON.parse(JSON.stringify(template.spikes));
+            coins = template.coins.map(c => ({ x: c.x, y: c.y, width: 16, height: 16, collected: false }));
+            chest = template.chest ? JSON.parse(JSON.stringify(template.chest)) : null;
+            hasFallingHazards = template.fallingHazards;
+            meteors = [];
+            particles = [];
+
+            resetPlayerPosition();
+            levelElement.innerText = lvlIndex === 5 ? "5 🔥" : lvlIndex;
+            updateTimerDisplay();
+            gameActive = true;
+            isGameOver = false;
+            isGameFinished = false;
+            rewardBox.style.display = 'none';
+        }
+
+        function resetPlayerPosition() {
+            player.x = 20;
+            player.y = 310;
+            player.velX = 0;
+            player.velY = 0;
+            player.jumping = false;
+            player.color = hasGoldenSkin ? '#ffd700' : '#ff4757';
+        }
+
+        function updateTimerDisplay() {
+            let minutes = Math.floor(timeRemaining / 60);
+            let seconds = timeRemaining % 60;
+            timerElement.innerText = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        setInterval(() => {
+            if (!gameActive) return;
+            timeRemaining--;
+            updateTimerDisplay();
+
+            if (timeRemaining <= 0) {
+                triggerGameOver("انتهى الوقت! المستوى ده محتاج سرعة البرق ⚡");
+            }
+        }, 1000);
+
+        // --- التحكم بالكيبورد + التاتش ---
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        function bindTouchButton(btnId, keyCode) {
+            const btn = document.getElementById(btnId);
+            const press = (e) => {
+                e.preventDefault();
+                keys[keyCode] = true;
+                btn.classList.add('active');
+            };
+            const release = (e) => {
+                e.preventDefault();
+                keys[keyCode] = false;
+                btn.classList.remove('active');
+            };
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+        }
+
+        bindTouchButton('btnRight', 'ArrowRight');
+        bindTouchButton('btnLeft', 'ArrowLeft');
+        bindTouchButton('btnJump', 'ArrowUp');
+
+        function spawnCelebrationParticles(x, y) {
+            const colors = ['#ffd700', '#ff4757', '#2ed573', '#1e90ff', '#ffffff'];
+            for (let i = 0; i < 80; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    velX: (Math.random() - 0.5) * 12,
+                    velY: (Math.random() - 0.7) * 12,
+                    size: Math.random() * 6 + 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    life: 100
+                });
+            }
+        }
+
+        function update() {
+            // تحديث جزيئات الاحتفال حتى لو اللعبة وقفت لحظة الفوز
+            particles.forEach((p, idx) => {
+                p.x += p.velX;
+                p.y += p.velY;
+                p.velY += 0.25;
+                p.life--;
+                if (p.life <= 0) particles.splice(idx, 1);
+            });
+
+            if (!gameActive) return;
+            frameCount++;
+
+            if (keys['ArrowRight'] || keys['KeyD']) { if (player.velX < player.speed) player.velX++; }
+            if (keys['ArrowLeft'] || keys['KeyA']) { if (player.velX > -player.speed) player.velX--; }
+            if ((keys['ArrowUp'] || keys['KeyW'] || keys['Space']) && !player.jumping) {
+                player.jumping = true;
+                player.velY = -14.5;
+            }
+
+            player.velX *= friction;
+            player.velY += gravity;
+            player.x += player.velX;
+            player.y += player.velY;
+
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            // السقوط في الحفرة / البركان
+            if (player.y > canvas.height) {
+                triggerGameOver(currentLevel === 5 ? "سقطت في الحمم! المستوى الخامس لا يرحم 🔥" : "سقطت في الحفرة! حاول مجدداً");
+                return;
+            }
+
+            // توليد نيازك ساقطة في المستوى الخامس
+            if (hasFallingHazards && frameCount % 75 === 0) {
+                meteors.push({
+                    x: 150 + Math.random() * 500,
+                    y: -20,
+                    size: 14,
+                    speedY: 4.5 + Math.random() * 2
+                });
+            }
+
+            for (let i = meteors.length - 1; i >= 0; i--) {
+                let m = meteors[i];
+                m.y += m.speedY;
+                if (player.x < m.x + m.size && player.x + player.width > m.x - m.size &&
+                    player.y < m.y + m.size && player.y + player.height > m.y - m.size) {
+                    triggerGameOver("أصابك نيزك ناري! احذر من السماء ☄️");
+                    return;
+                }
+                if (m.y > canvas.height) meteors.splice(i, 1);
+            }
+
+            // المنصات (المتحركة والمختفية)
+            player.jumping = true;
+            for (let plat of platforms) {
+                if (plat.moveX) {
+                    plat.x += plat.moveX;
+                    if (plat.x <= plat.minX || plat.x + plat.width >= plat.maxX) plat.moveX *= -1;
+                }
+                if (plat.moveY) {
+                    plat.y += plat.moveY;
+                    if (plat.y <= plat.minY || plat.y >= plat.maxY) plat.moveY *= -1;
+                }
+
+                // المنصة المختفية تكون صلبة لمدة 110 فريم وتختفي لمدة 70 فريم
+                let isSolid = true;
+                if (plat.blinking) {
+                    isSolid = (frameCount % 180) < 110;
+                }
+
+                if (isSolid && player.x < plat.x + plat.width && player.x + player.width > plat.x &&
+                    player.y < plat.y + plat.height && player.y + player.height > plat.y) {
+                    if (player.velY > 0 && player.y + player.height - player.velY <= plat.y + 12) {
+                        player.jumping = false;
+                        player.velY = 0;
+                        player.y = plat.y - player.height;
+                        if (plat.moveX) player.x += plat.moveX;
+                    }
+                }
+            }
+
+            // الأشواك
+            for (let spike of spikes) {
+                if (player.x < spike.x + spike.width - 5 && player.x + player.width > spike.x + 5 &&
+                    player.y < spike.y + spike.height && player.y + player.height > spike.y + 5) {
+                    triggerGameOver("لمست الأشواك! انتبه في المرة القادمة");
+                    return;
+                }
+            }
+
+            // جمع العملات
+            coins.forEach(coin => {
+                if (!coin.collected && player.x < coin.x + coin.width && player.x + player.width > coin.x &&
+                    player.y < coin.y + coin.height && player.y + player.height > coin.y) {
+                    coin.collected = true;
+                    score += 10 * currentLevel;
+                    scoreElement.innerText = score;
+                }
+            });
+
+            // التحقق من فتح صندوق الكنز في المستوى الخامس (المفاجأة!)
+            const allCoinsCollected = coins.every(c => c.collected);
+            if (chest) {
+                chest.unlocked = allCoinsCollected;
+                if (chest.unlocked &&
+                    player.x < chest.x + chest.width && player.x + player.width > chest.x &&
+                    player.y < chest.y + chest.height && player.y + player.height > chest.y) {
+                    
+                    gameActive = false;
+                    isGameOver = false;
+                    isGameFinished = true;
+                    hasGoldenSkin = true;
+                    score += 5000; // مكافأة 5000 نقطة
+                    scoreElement.innerText = score;
+                    spawnCelebrationParticles(chest.x + 20, chest.y + 20);
+
+                    setTimeout(() => {
+                        rewardBox.style.display = 'block';
+                        showAd("🎉 مستحيل! فتحت صندوق الكنز الأسطوري! 🎉", "العب بالمظهر الذهبي 👑");
+                    }, 900);
+                }
+            } else if (allCoinsCollected) {
+                gameActive = false;
+                isGameOver = false;
+                showAd(`مبروك! أنهيت المستوى ${currentLevel} من 5`, "المستوى التالي ➡️");
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // رسم المنصات
+            platforms.forEach(plat => {
+                if (plat.blinking) {
+                    const cycle = frameCount % 180;
+                    if (cycle >= 110) return; // مختفية تماماً
+                    ctx.globalAlpha = cycle > 85 ? 0.35 : 1; // تومض قبل الاختفاء كتحذير
+                    ctx.fillStyle = '#a55eea';
+                } else if (plat.moveX || plat.moveY) {
+                    ctx.fillStyle = '#00d2d3';
+                } else {
+                    ctx.fillStyle = currentLevel === 5 ? '#ff9f43' : '#2ed573';
+                }
+                ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+                ctx.globalAlpha = 1;
+            });
+
+            // رسم الأشواك
+            ctx.fillStyle = '#ff6b81';
+            spikes.forEach(spike => {
+                ctx.beginPath();
+                ctx.moveTo(spike.x, spike.y + spike.height);
+                ctx.lineTo(spike.x + spike.width / 2, spike.y);
+                ctx.lineTo(spike.x + spike.width, spike.y + spike.height);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            // رسم النيازك في المستوى الخامس
+            meteors.forEach(m => {
+                ctx.fillStyle = '#ff9f43';
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ee5253';
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.size * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // رسم العملات
+            ctx.fillStyle = '#ffa502';
+            coins.forEach(coin => {
+                if (!coin.collected) {
+                    ctx.beginPath();
+                    ctx.arc(coin.x + 8, coin.y + 8, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+            });
+
+            // رسم صندوق الكنز الأسطوري في المستوى 5
+            if (chest) {
+                const isReady = coins.every(c => c.collected);
+                ctx.fillStyle = isReady ? '#ffd700' : '#636e72';
+                ctx.fillRect(chest.x, chest.y, chest.width, chest.height);
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(chest.x, chest.y, chest.width, chest.height);
+                
+                // رسم القفل أو التاج فوق الصندوق
+                ctx.fillStyle = '#1a1a1a';
+                ctx.font = 'bold 18px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(isReady ? '👑' : '🔒', chest.x + chest.width / 2, chest.y + 26);
+            }
+
+            // رسم اللاعب (مع هالة ذهبية لو كسب المكافأة)
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            if (hasGoldenSkin) {
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(player.x, player.y, player.width, player.height);
+            }
+
+            // رسم جزيئات الاحتفال
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+            });
+
+            requestAnimationFrame(() => { update(); draw(); });
+        }
+
+        function triggerGameOver(msg) {
+            gameActive = false;
+            isGameOver = true;
+            rewardBox.style.display = 'none';
+            showAd(msg, "إعادة المحاولة 🔄");
+        }
+
+        function showAd(message, btnText) {
+            Object.keys(keys).forEach(k => keys[k] = false);
+            adMessage.innerText = message;
+            nextActionBtn.innerText = btnText;
+            interstitialAd.style.display = 'flex';
+        }
+
+        function closeAd() {
+            interstitialAd.style.display = 'none';
+            if (isGameOver || isGameFinished) {
+                score = 0;
+                currentLevel = 1;
+                scoreElement.innerText = score;
+            } else {
+                currentLevel++;
+            }
+            loadLevel(currentLevel);
+        }
+
+        loadLevel(1);
+        draw();
+    </script>
+</body>
+</html>
